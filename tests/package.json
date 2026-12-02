@@ -1,0 +1,10 @@
+{
+  "name": "kumblock-tests",
+  "private": true,
+  "scripts": {
+    "test": "for f in test8 test10 test11 test12 test13 test14 test15 test16; do echo \"== $f\"; node $f.js || exit 1; done"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.3"
+  }
+}
