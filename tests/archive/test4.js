@@ -1,0 +1,42 @@
+const {JSDOM}=require('jsdom');const fs=require('fs');
+const html=fs.readFileSync(require('path').join(__dirname,'../../index.html'),'utf8');
+const FAKE='<explain>테스트 게임이에요.</explain>\n```html\n<!DOCTYPE html><html><body><canvas id="c"></canvas><script>var a=1;</script>'+'x'.repeat(300)+'</body></html>\n```';
+let prompts=[];
+const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://x.test/',pretendToBeVisual:true,beforeParse(w){
+ w.ResizeObserver=class{constructor(cb){this.cb=cb}observe(){this.cb()}disconnect(){}};w.scrollTo=()=>{};w.Element.prototype.scrollIntoView=function(){};
+ Object.defineProperty(w.SVGElement.prototype,'clientWidth',{get(){return 900}});Object.defineProperty(w.SVGElement.prototype,'clientHeight',{get(){return 250}});
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true;const d=this;setTimeout(()=>{d.returnValue='ok';d.close()},5)};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
+ const sample=async(p,o)=>{prompts.push(p);o.onText&&o.onText({text:FAKE.slice(0,60),delta:''});return {text:FAKE,truncated:false}};
+ w.claude={use:async n=>n==='sample'?sample:null};
+}});
+const w=dom.window,d=w.document;w.addEventListener('error',e=>console.log('ERR',e.message));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const go=h=>{w.location.hash=h;w.dispatchEvent(new w.HashChangeEvent('hashchange'))};
+const txt=()=>d.querySelector('#view').textContent.replace(/\s+/g,' ');
+(async()=>{
+ await sleep(20);
+ console.log('HOME:',txt().slice(0,220));
+ console.log('map texts:',[...d.querySelectorAll('#mapsvg text')].map(t=>t.textContent).join('|'));
+ go('studio');await sleep(20);console.log('STUDIO:',txt().slice(0,200));console.log('iframe sandbox:',d.querySelector('#slot iframe')?.getAttribute('sandbox'), 'srcdoc len',d.querySelector('#slot iframe')?.srcdoc.length);
+ go('book');await sleep(10);console.log('BOOK:',txt().slice(0,120));
+ // new project flow
+ go('home');await sleep(10);d.querySelector('[data-act=newP]').click();await sleep(20);
+ console.log('NEW:',txt().slice(0,160));
+ d.querySelector('[data-act=setD][data-v=jump]').click();d.querySelector('[data-act=setHero][data-v="공룡"]').click();d.querySelector('[data-act=setWorld][data-v="숲"]').click();
+ console.log('st0 count',d.querySelector('#misCount').textContent,'next disabled',d.querySelector('#nextBtn').disabled);
+ d.querySelector('#nextBtn').click();await sleep(10);
+ d.querySelector('[data-act=setD][data-f=goal]').click();d.querySelector('[data-act=togCtrl]').click();d.querySelector('[data-act=setD][data-f=special]').click();d.querySelector('[data-act=nameIdea]').click();
+ const n=d.querySelector('#nIn');n.value='별빛';n.dispatchEvent(new w.Event('input',{bubbles:true}));
+ d.querySelector('#bagIn').value='보스';d.querySelector('[data-act=bagAdd]').click();
+ console.log('st1 count',d.querySelector('#misCount').textContent,'title',d.querySelector('.cartT').textContent);
+ d.querySelector('#nextBtn').click();await sleep(10);
+ go('studio');await sleep(20);console.log('STUDIO0:',txt().slice(0,150));
+ d.querySelector('[data-act=make]').click();await sleep(80);
+ console.log('after make:',txt().slice(0,160));console.log('prompt head:',prompts[0].slice(0,400));
+ d.querySelector('[data-act=feel][data-v=hard]').click();console.log('fixIn',d.querySelector('#fixIn').value);
+ d.querySelector('[data-act=fix]').click();await sleep(80);
+ console.log('vers chips',[...d.querySelectorAll('.vchip')].map(x=>x.textContent).join(','));
+ console.log('fix prompt has code:',prompts[1].includes('```html'), prompts[1].slice(0,120));
+ d.querySelector('.vchip').click();await sleep(10);
+ go('home');await sleep(10);console.log('home st:',d.querySelector('.hero .sub').textContent,'badges on:',[...d.querySelectorAll('.bdg.on')].map(x=>x.textContent).join(','));
+})();
